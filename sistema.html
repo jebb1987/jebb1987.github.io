@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TexControl Pro - Control de Producción Textil (Montajes & Saldos Parciales)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        navy: { 800: '#1e293b', 900: '#0f172a', 950: '#020617' },
+                        brand: { 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #f1f5f9; color: #0f172a; }
+        .card-shadow { box-shadow: 0 2px 12px rgba(15, 23, 42, 0.05); }
+        .fade-in { animation: fadeIn 0.22s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ==================== HEADER SUPERIOR ==================== -->
+    <header class="bg-navy-900 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between py-3 gap-3">
+                <!-- Logo -->
+                <div class="flex items-center gap-3">
+                    <div class="bg-brand-600 p-2.5 rounded-xl shadow-inner">
+                        <i class="fa-solid fa-industry text-xl text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight">
+                            TexControl <span class="text-brand-400">Pro</span>
+                            <span class="text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full ml-1 align-middle">Modelo N a M + Saldos</span>
+                        </h1>
+                        <p class="text-[11px] text-slate-400">Hoja de Vida / Kardex de Órdenes de Producción (OP)</p>
+                    </div>
+                </div>
+
+                <!-- Navegación Global -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openMainView('workflow')" id="navWorkflow" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-brand-600 text-white">
+                        <i class="fa-solid fa-gears"></i> Producción (6 Etapas)
+                    </button>
+                    <button onclick="openMainView('kardex')" id="navKardex" class="px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200">
+                        <i class="fa-solid fa-diagram-project"></i> Trazabilidad (Kardex)
+                    </button>
+                    <button onclick="openMainView('audit')" id="navAudit" class="px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200">
+                        <i class="fa-solid fa-trash-can-arrow-up"></i> Bitácora Anulados
+                        <span id="auditCountBadge" class="ml-0.5 bg-rose-500/30 text-rose-200 text-[10px] px-1.5 py-0.2 rounded-full">0</span>
+                    </button>
+                    <button onclick="openMainView('specs')" id="navSpecs" class="px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 bg-amber-500/20 border border-amber-400/40 text-amber-200 hover:bg-amber-500/30">
+                        <i class="fa-solid fa-clipboard-list"></i> Especificaciones Sistemas
+                    </button>
+                    <button onclick="openModal('modalNewOP')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white shadow">
+                        <i class="fa-solid fa-plus"></i> Nueva OP
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== BARRA DE OP ACTIVA Y SWITCH DE ROL ==================== -->
+    <div class="bg-white border-b border-slate-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <!-- Selector OP -->
+                <div class="flex flex-wrap items-center gap-3">
+                    <div>
+                        <label class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Orden de Producción Activa</label>
+                        <select id="opSelector" onchange="changeActiveOP(this.value)" class="mt-0.5 bg-slate-50 border border-slate-300 text-slate-900 text-sm font-bold rounded-lg focus:ring-brand-500 focus:border-brand-500 px-3 py-1.5">
+                        </select>
+                    </div>
+                    <div class="h-8 w-px bg-slate-200 hidden sm:block"></div>
+                    <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                        <div>
+                            <span class="text-[10px] uppercase font-semibold text-slate-400 block">Artículo</span>
+                            <span id="opArticle" class="font-bold text-slate-800">-</span>
+                        </div>
+                        <div>
+                            <span class="text-[10px] uppercase font-semibold text-slate-400 block">Meta OP</span>
+                            <span id="opTarget" class="font-bold text-slate-800">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Switch Global Rol -->
+                <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div class="bg-slate-100 p-1 rounded-xl inline-flex border border-slate-200">
+                        <button onclick="setRole('encargado')" id="roleBtnEncargado" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-500 hover:text-slate-800">
+                            <i class="fa-solid fa-user-tie"></i> Vista Encargado (Metas)
+                        </button>
+                        <button onclick="setRole('operador')" id="roleBtnOperador" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-white text-brand-700 shadow-sm">
+                            <i class="fa-solid fa-hard-hat"></i> Vista Operador (Planta)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== CONTENEDOR PRINCIPAL ==================== -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5">
+
+        <!-- ================= VISTA 1: FLUJO DE PRODUCCIÓN (6 ETAPAS) ================= -->
+        <section id="viewWorkflow" class="space-y-5 fade-in">
+            
+            <!-- Pestañas de las 6 Etapas -->
+            <div class="bg-white rounded-2xl p-2 card-shadow border border-slate-200 overflow-x-auto">
+                <div class="flex items-center gap-1.5 min-w-[760px]" id="stageTabsContainer"></div>
+            </div>
+
+            <!-- Banner de Alerta Dinámica (95% / 100%) -->
+            <div id="stageAlertBanner" class="hidden rounded-xl p-3.5 border text-xs font-medium flex items-start gap-3 fade-in"></div>
+
+            <!-- Tarjetas KPI de Barras 0% - 100% -->
+            <div id="kpiBarsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+            <!-- Área de Trabajo de la Etapa (Montaje/Formulario + Tabla) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                
+                <!-- Columna Izquierda: Operación (5 cols) -->
+                <div class="lg:col-span-5 space-y-4">
+                    <!-- Panel de Montaje Activo (Solo visible en etapas N a M) -->
+                    <div id="activeSetupCard" class="hidden bg-white rounded-2xl card-shadow border border-amber-300 overflow-hidden"></div>
+
+                    <!-- Formulario Principal (Encargado u Operador) -->
+                    <div class="bg-white rounded-2xl card-shadow border border-slate-200 overflow-hidden">
+                        <div class="bg-slate-50 px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+                            <div>
+                                <span id="formStageTag" class="text-[10px] font-bold uppercase tracking-wider text-brand-600">Etapa 1</span>
+                                <h2 id="formStageTitle" class="text-base font-extrabold text-slate-800">Hilatura</h2>
+                            </div>
+                            <span id="formRolePill" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-brand-100 text-brand-700">Operador</span>
+                        </div>
+                        <div class="p-5" id="stageFormContainer"></div>
+                    </div>
+                </div>
+
+                <!-- Columna Derecha: Tabla de Registros / Kardex (7 cols) -->
+                <div class="lg:col-span-7">
+                    <div class="bg-white rounded-2xl card-shadow border border-slate-200 overflow-hidden flex flex-col h-full">
+                        <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-sm">Registros de Producción de la Etapa</h3>
+                                <p class="text-[11px] text-slate-500">Leyenda de estados: <span class="text-emerald-600 font-semibold">● Disponible</span> · <span class="text-amber-600 font-semibold">● En Máquina (con saldo)</span> · <span class="text-slate-500 font-semibold">● Agotado / Baja</span></p>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto flex-grow">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b border-slate-200" id="stageTableHeader"></tr>
+                                </thead>
+                                <tbody id="stageTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ================= VISTA 2: TRAZABILIDAD (KARDEX) ================= -->
+        <section id="viewKardex" class="hidden space-y-5 fade-in">
+            <div class="bg-white rounded-2xl p-5 card-shadow border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-extrabold text-slate-800"><i class="fa-solid fa-diagram-project text-brand-600 mr-2"></i>Trazabilidad Inversa Completa (N a M)</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Visualiza qué IDs de pallets, carretes y rollos participaron en la fabricación de cada rollo final de Producto Terminado.</p>
+                </div>
+            </div>
+            <div id="traceabilityContainer" class="space-y-4"></div>
+        </section>
+
+        <!-- ================= VISTA 3: BITÁCORA DE ANULADOS ================= -->
+        <section id="viewAudit" class="hidden space-y-5 fade-in">
+            <div class="bg-white rounded-2xl card-shadow border border-slate-200 overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-rose-50/50">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-slate-800"><i class="fa-solid fa-shield-halved text-rose-600 mr-2"></i>Bitácora de Registros Anulados (Auditoría)</h2>
+                        <p class="text-xs text-slate-600 mt-0.5">Los registros anulados no se borran de la base de datos: se ocultan de los KPIs, revierten saldos automáticamente y quedan auditados con su motivo.</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b border-slate-200">
+                                <th class="px-5 py-3">Fecha / Hora</th>
+                                <th class="px-5 py-3">OP</th>
+                                <th class="px-5 py-3">Etapa</th>
+                                <th class="px-5 py-3">ID Anulado</th>
+                                <th class="px-5 py-3">Detalle</th>
+                                <th class="px-5 py-3">Motivo de Anulación</th>
+                            </tr>
+                        </thead>
+                        <tbody id="auditTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= VISTA 4: ESPECIFICACIONES PARA SISTEMAS ================= -->
+        <section id="viewSpecs" class="hidden space-y-5 fade-in">
+            <div class="bg-white rounded-2xl card-shadow border border-slate-200 p-6 space-y-6">
+                <div class="border-b border-slate-200 pb-4">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">Documento de Levantamiento TI</span>
+                    <h2 class="text-xl font-extrabold text-slate-900 mt-2">Especificaciones Técnicas para el Encargado de Sistemas</h2>
+                    <p class="text-sm text-slate-600 mt-1">Resumen ejecutivo del modelo real de planta textil para reemplazar solicitudes por WhatsApp y controles manuales.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                        <h3 class="font-bold text-slate-900 text-sm mb-2 flex items-center gap-2">
+                            <i class="fa-solid fa-traffic-light text-brand-600"></i> 1. Modelo de 3 Estados por Insumo
+                        </h3>
+                        <p class="text-xs text-slate-600 leading-relaxed mb-2">No dar de baja un insumo inmediatamente al generar una salida. Usar 3 estados obligatorios:</p>
+                        <ul class="text-xs space-y-1.5 text-slate-700">
+                            <li><span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 mr-1.5"></span><strong>Disponible en Almacén:</strong> Listo para ser cargado en la siguiente máquina.</li>
+                            <li><span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-500 mr-1.5"></span><strong>En Máquina / Proceso:</strong> Bloqueado para otras máquinas, con <em>saldo restante</em> visible.</li>
+                            <li><span class="inline-block w-2.5 h-2.5 rounded-full bg-slate-400 mr-1.5"></span><strong>Agotado / Cerrado:</strong> Baja definitiva cuando el saldo llega a 0 o se cierra la partida.</li>
+                        </ul>
+                    </div>
+
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                        <h3 class="font-bold text-slate-900 text-sm mb-2 flex items-center gap-2">
+                            <i class="fa-solid fa-code-merge text-brand-600"></i> 2. Relación N a M (Montajes y Saldos)
+                        </h3>
+                        <ul class="text-xs space-y-1.5 text-slate-700 leading-relaxed">
+                            <li><strong>Urdido:</strong> Fileta con 2.5 a 5 pallets cargados. Los carretes heredan <em>todos los IDs</em> presentes en la fileta.</li>
+                            <li><strong>Teñido y Engomado (Igual que Urdido):</strong> Se cargan los carretes de urdidora (ej. 12 carretes de 45,000 m) a la máquina. De ahí se dosifican carretes pequeños (2,500–4,000 m) que heredan <em>todos los IDs</em> cargados y descuentan del saldo del montaje. Al finalizar el último carrete, se cierra el montaje y se dan de baja <strong>todos los carretes juntos</strong>.</li>
+                            <li><strong>Sanforizado (N a 1):</strong> Acumulación de rollos crudos de 1,000 m hasta conformar 1 rollo maestro de 4,000 m.</li>
+                            <li><strong>Inspección (1 a M):</strong> 1 rollo de 4,000 m entrega rollos parciales de 0 a 120 m hasta agotarse o declarar merma.</li>
+                        </ul>
+                    </div>
+
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                        <h3 class="font-bold text-slate-900 text-sm mb-2 flex items-center gap-2">
+                            <i class="fa-solid fa-bell text-amber-500"></i> 3. Alertas por Umbral de Meta (95% y 100%)
+                        </h3>
+                        <ul class="text-xs space-y-1.5 text-slate-700 leading-relaxed">
+                            <li><strong>0% - 94%:</strong> Registro normal (barra azul/verde).</li>
+                            <li><strong>95% - 99%:</strong> Alerta preventiva amarilla al guardar el registro.</li>
+                            <li><strong>100%+:</strong> Aviso destacado de meta completada y <strong>modal de confirmación obligatoria en cada registro extra</strong> para registrar excedentes a conciencia.</li>
+                        </ul>
+                    </div>
+
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                        <h3 class="font-bold text-slate-900 text-sm mb-2 flex items-center gap-2">
+                            <i class="fa-solid fa-trash-can text-rose-500"></i> 4. Anulación con Candado y Reversión
+                        </h3>
+                        <ul class="text-xs space-y-1.5 text-slate-700 leading-relaxed">
+                            <li><strong>Candado:</strong> Prohibido borrar si el insumo ya está <em>En Máquina</em> o <em>Agotado</em>.</li>
+                            <li><strong>Reversión:</strong> Si se anula una salida parcial (ej. rollo de 100 m en Inspección), el sistema devuelve esos metros al saldo del montaje padre.</li>
+                            <li><strong>Auditoría:</strong> Solicita motivo obligatorio y almacena el registro en la <em>Bitácora de Anulados</em>.</li>
+                        </ul>
+                    </div>
+
+                    <div class="md:col-span-2 bg-brand-50/60 p-4 rounded-xl border border-brand-200">
+                        <h3 class="font-bold text-slate-900 text-sm mb-2 flex items-center gap-2">
+                            <i class="fa-solid fa-ruler-combined text-brand-600"></i> 5. Unidades de Meta Oficiales por Área (Vista Encargado)
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs text-slate-700">
+                            <div class="bg-white p-2.5 rounded-lg border border-brand-100"><strong>1. Hilatura:</strong> Cantidad de <em>pallets</em> + <em>Título del hilo</em> (ej. 10 Ne).</div>
+                            <div class="bg-white p-2.5 rounded-lg border border-brand-100"><strong>2. Urdido:</strong> Cantidad de <em>carretes</em> + <em>Metraje/carrete</em> (ej. 45,000 m) + <em>Título del hilo</em>.</div>
+                            <div class="bg-white p-2.5 rounded-lg border border-brand-100"><strong>3. Teñido y Engomado:</strong> <em>Metros totales</em> teñidos y engomados (ej. 540,000 m).</div>
+                            <div class="bg-white p-2.5 rounded-lg border border-brand-100"><strong>4. Tejeduría:</strong> <em>Metros tejidos</em> de tela cruda (ej. 50,000 m).</div>
+                            <div class="bg-white p-2.5 rounded-lg border border-brand-100"><strong>5. Acabado / Sanforizado:</strong> <em>Metros de tela</em> sanforizada (ej. 50,000 m).</div>
+                            <div class="bg-white p-2.5 rounded-lg border border-brand-100"><strong>6. Inspección y Empaque:</strong> <em>Metros de tela</em> inspeccionada/empacada (ej. 50,000 m).</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== MODAL: NUEVA OP ==================== -->
+    <div id="modalNewOP" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden fade-in">
+            <div class="bg-navy-900 px-5 py-4 flex justify-between items-center text-white">
+                <h3 class="font-bold text-sm"><i class="fa-solid fa-file-circle-plus mr-2 text-emerald-400"></i>Crear Nueva Orden de Producción</h3>
+                <button onclick="closeModal('modalNewOP')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="handleCreateOP(event)" class="p-5 space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Número de OP</label>
+                    <input type="text" id="newOpId" required value="OP-2026-0046" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Artículo / Tela</label>
+                    <input type="text" id="newOpArticle" required placeholder="Ej. Gabardina Azul 12 Ne" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Meta Total (metros de tela)</label>
+                    <input type="number" id="newOpMeters" required min="100" value="8000" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                </div>
+                <div class="flex justify-end gap-2 pt-3">
+                    <button type="button" onclick="closeModal('modalNewOP')" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 rounded-lg">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow">Crear OP</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: CONFIRMACIÓN DE EXCEDENTE (100%+) ==================== -->
+    <div id="modalOverproduction" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden fade-in border-t-4 border-rose-500">
+            <div class="p-5 space-y-3">
+                <div class="flex items-start gap-3">
+                    <div class="bg-rose-100 text-rose-600 p-2.5 rounded-full shrink-0">
+                        <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-slate-900 text-base">Meta Ya Alcanzada (100%+)</h3>
+                        <p class="text-xs text-slate-600 mt-1" id="overprodMsg">La cantidad requerida ya fue alcanzada (100%). ¿Confirmas que deseas registrar un excedente?</p>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button onclick="cancelOverproduction()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Cancelar</button>
+                    <button onclick="confirmOverproduction()" class="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg shadow">Confirmar Excedente</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: ANULAR REGISTRO CON MOTIVO ==================== -->
+    <div id="modalDeleteRecord" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden fade-in">
+            <div class="bg-rose-700 px-5 py-3.5 flex justify-between items-center text-white">
+                <h3 class="font-bold text-sm"><i class="fa-solid fa-trash-can mr-2"></i>Anular Registro de Producción</h3>
+                <button onclick="closeModal('modalDeleteRecord')" class="text-rose-200 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="confirmDeleteRecord(event)" class="p-5 space-y-3">
+                <p class="text-xs text-slate-600">Vas a anular el registro <strong id="delRecordIdLabel" class="font-mono text-slate-900"></strong>. Esta acción se registrará en la Bitácora de Auditoría.</p>
+                <div id="delRefundNote" class="hidden bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] p-2.5 rounded-lg"></div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Motivo de Anulación (Obligatorio)</label>
+                    <select id="delReasonSelect" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+                        <option value="Error de digitación">Error de digitación</option>
+                        <option value="Registro duplicado">Registro duplicado</option>
+                        <option value="Prueba de sistema">Prueba de sistema</option>
+                        <option value="Otro motivo">Otro motivo</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Observación adicional (Opcional)</label>
+                    <input type="text" id="delReasonText" placeholder="Ej. Peso mal ingresado por operador" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modalDeleteRecord')" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 rounded-lg">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg shadow">Anular y Auditar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-navy-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 fade-in border border-slate-700">
+        <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+        <span id="toastMsg" class="text-xs font-medium"></span>
+    </div>
+
+    <!-- ==================== LÓGICA JAVASCRIPT ==================== -->
+    <script>
+        const STAGES = [
+            { id: 'hilatura', num: 1, name: 'Hilatura', short: 'Hilatura', icon: 'fa-spool', unitLabel: 'pallets' },
+            { id: 'urdido', num: 2, name: 'Urdido', short: 'Urdido', icon: 'fa-bars-staggered', unitLabel: 'carretes' },
+            { id: 'tenido', num: 3, name: 'Teñido y Engomado', short: 'Teñido', icon: 'fa-fill-drip', unitLabel: 'm' },
+            { id: 'tejeduria', num: 4, name: 'Tejeduría', short: 'Tejeduría', icon: 'fa-layer-group', unitLabel: 'm' },
+            { id: 'acabado', num: 5, name: 'Acabado / Sanforizado', short: 'Sanforizado', icon: 'fa-wand-magic-sparkles', unitLabel: 'm' },
+            { id: 'empaque', num: 6, name: 'Inspección y Empaque', short: 'Inspección', icon: 'fa-box-open', unitLabel: 'm' }
+        ];
+
+        // Base de datos en memoria con datos realistas precargados (OP-2026-001)
+        let db = {
+            ops: [
+                {
+                    id: 'OP-2026-001',
+                    article: 'Denim Azul 10 Ne',
+                    targetMeters: 50000,
+                    metas: {
+                        hilatura: 33,       // pallets
+                        urdido: 12,         // carretes producidos
+                        tenido: 540000,     // metros totales teñidos y engomados
+                        tejeduria: 50000,   // metros tejidos
+                        acabado: 50000,     // metros de tela
+                        empaque: 50000      // metros de tela
+                    },
+                    metaSpecs: {
+                        hilatura: { yarnTitle: '10 Ne' },
+                        urdido: { yarnTitle: '10 Ne', metersPerBeam: 45000 }
+                    },
+                    // Montajes activos (N a M)
+                    setups: {
+                        urdido: {
+                            active: true,
+                            loadedIds: ['P-01', 'P-02', 'P-03'],
+                            expectedMeters: 540000,
+                            producedMeters: 90000
+                        },
+                        tenido: {
+                            active: true,
+                            loadedIds: ['CUR-101', 'CUR-102'],
+                            initialMeters: 90000,
+                            remainingMeters: 82500
+                        },
+                        acabado: {
+                            loadedIds: ['RCR-401', 'RCR-402'],
+                            accumulatedMeters: 2000,
+                            targetMasterMeters: 4000
+                        },
+                        empaque: {
+                            active: true,
+                            loadedId: 'RSA-501',
+                            initialMeters: 4000,
+                            remainingMeters: 3800
+                        }
+                    },
+                    records: {
+                        hilatura: [
+                            { id: 'P-01', machine: 'Open End #1', article: 'Hilo 10 Ne', lot: 'L-101', weight: 460, status: 'EN_MAQUINA', date: '18/12 06:00' },
+                            { id: 'P-02', machine: 'Open End #1', article: 'Hilo 10 Ne', lot: 'L-101', weight: 458, status: 'EN_MAQUINA', date: '18/12 06:40' },
+                            { id: 'P-03', machine: 'Open End #2', article: 'Hilo 10 Ne', lot: 'L-102', weight: 462, status: 'EN_MAQUINA', date: '18/12 07:10' },
+                            { id: 'P-04', machine: 'Open End #2', article: 'Hilo 10 Ne', lot: 'L-102', weight: 455, status: 'DISPONIBLE', date: '18/12 07:50' },
+                            { id: 'P-05', machine: 'Open End #3', article: 'Hilo 10 Ne', lot: 'L-103', weight: 460, status: 'DISPONIBLE', date: '18/12 08:30' }
+                        ],
+                        urdido: [
+                            { id: 'CUR-101', parentIds: ['P-01', 'P-02', 'P-03'], article: 'Denim Azul 10 Ne', meters: 45000, status: 'EN_MAQUINA', date: '18/12 08:15' },
+                            { id: 'CUR-102', parentIds: ['P-01', 'P-02', 'P-03'], article: 'Denim Azul 10 Ne', meters: 45000, status: 'EN_MAQUINA', date: '18/12 08:45' }
+                        ],
+                        tenido: [
+                            { id: 'CTE-201', parentIds: ['CUR-101', 'CUR-102'], article: 'Denim Azul 10 Ne', meters: 4000, status: 'DISPONIBLE', date: '18/12 09:05' },
+                            { id: 'CTE-202', parentIds: ['CUR-101', 'CUR-102'], article: 'Denim Azul 10 Ne', meters: 3500, status: 'EN_MAQUINA', date: '18/12 09:20' }
+                        ],
+                        tejeduria: [
+                            { id: 'RCR-401', parentIds: ['CTE-202'], loom: 'Telar #04', article: 'Denim Azul 10 Ne', meters: 1000, status: 'EN_MAQUINA', date: '18/12 09:35' },
+                            { id: 'RCR-402', parentIds: ['CTE-202'], loom: 'Telar #04', article: 'Denim Azul 10 Ne', meters: 1000, status: 'EN_MAQUINA', date: '18/12 09:50' },
+                            { id: 'RCR-403', parentIds: ['CTE-202'], loom: 'Telar #05', article: 'Denim Azul 10 Ne', meters: 1000, status: 'DISPONIBLE', date: '18/12 10:05' }
+                        ],
+                        acabado: [
+                            { id: 'RSA-501', parentIds: ['RCR-397', 'RCR-398', 'RCR-399', 'RCR-400'], article: 'Denim Azul 10 Ne', meters: 4000, status: 'EN_MAQUINA', date: '18/12 10:00' }
+                        ],
+                        empaque: [
+                            { id: 'RPT-601', parentIds: ['RSA-501'], article: 'Denim Azul 10 Ne', meters: 100, quality: '1ra Calidad', status: 'DISPONIBLE', date: '18/12 10:15' },
+                            { id: 'RPT-602', parentIds: ['RSA-501'], article: 'Denim Azul 10 Ne', meters: 60, quality: '1ra Calidad', status: 'DISPONIBLE', date: '18/12 10:22' },
+                            { id: 'RPT-603', parentIds: ['RSA-501'], article: 'Denim Azul 10 Ne', meters: 40, quality: '2da Calidad', status: 'DISPONIBLE', date: '18/12 10:28' }
+                        ]
+                    }
+                }
+            ],
+            auditLog: []
+        };
+
+        let activeOpId = 'OP-2026-001';
+        let activeStageId = 'hilatura';
+        let activeRole = 'operador';
+        let pendingRecordAction = null; // Para confirmación de excedente 100%+
+        let recordToDelete = null; // Para modal de anulación
+
+        window.onload = () => {
+            renderOPSelector();
+            renderAll();
+        };
+
+        function getActiveOP() { return db.ops.find(o => o.id === activeOpId); }
+
+        function nowTime() {
+            const d = new Date();
+            return `${d.getDate()}/${d.getMonth()+1} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+        }
+
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            document.getElementById('toastMsg').innerText = msg;
+            icon.className = type === 'error' ? 'fa-solid fa-triangle-exclamation text-rose-400 text-lg' :
+                             type === 'warning' ? 'fa-solid fa-circle-exclamation text-amber-400 text-lg' :
+                             'fa-solid fa-circle-check text-emerald-400 text-lg';
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 3800);
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden'); el.classList.add('flex');
+        }
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden'); el.classList.remove('flex');
+        }
+
+        function openMainView(view) {
+            ['workflow', 'kardex', 'audit', 'specs'].forEach(v => {
+                document.getElementById('view' + v.charAt(0).toUpperCase() + v.slice(1)).classList.add('hidden');
+            });
+            document.getElementById('view' + view.charAt(0).toUpperCase() + view.slice(1)).classList.remove('hidden');
+
+            if (view === 'kardex') renderTraceability();
+            if (view === 'audit') renderAuditTable();
+        }
+
+        function setRole(role) {
+            activeRole = role;
+            const bEnc = document.getElementById('roleBtnEncargado');
+            const bOpe = document.getElementById('roleBtnOperador');
+            if (role === 'encargado') {
+                bEnc.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-white text-slate-900 shadow-sm';
+                bOpe.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-500 hover:text-slate-800';
+            } else {
+                bOpe.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-white text-brand-700 shadow-sm';
+                bEnc.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-500 hover:text-slate-800';
+            }
+            renderAll();
+        }
+
+        function changeActiveOP(id) { activeOpId = id; renderAll(); }
+        function setStage(id) { activeStageId = id; renderAll(); }
+
+        function renderOPSelector() {
+            const sel = document.getElementById('opSelector');
+            sel.innerHTML = db.ops.map(o => `<option value="${o.id}" ${o.id === activeOpId ? 'selected' : ''}>${o.id} — ${o.article}</option>`).join('');
+        }
+
+        function handleCreateOP(e) {
+            e.preventDefault();
+            const id = document.getElementById('newOpId').value.trim();
+            const article = document.getElementById('newOpArticle').value.trim();
+            const meters = Number(document.getElementById('newOpMeters').value);
+            if (db.ops.some(o => o.id === id)) { showToast('Ya existe esa OP', 'error'); return; }
+            db.ops.unshift({
+                id, article, targetMeters: meters,
+                metas: { hilatura: 16, urdido: 12, tenido: meters*2, tejeduria: meters, acabado: meters, empaque: meters },
+                metaSpecs: {
+                    hilatura: { yarnTitle: '10 Ne' },
+                    urdido: { yarnTitle: '10 Ne', metersPerBeam: 45000 }
+                },
+                setups: {
+                    urdido: { active: false, loadedIds: [], expectedMeters: 12*45000, producedMeters: 0 },
+                    tenido: { active: false, loadedIds: [], initialMeters: 0, remainingMeters: 0 },
+                    acabado: { loadedIds: [], accumulatedMeters: 0, targetMasterMeters: 4000 },
+                    empaque: { active: false, loadedId: null, initialMeters: 0, remainingMeters: 0 }
+                },
+                records: { hilatura: [], urdido: [], tenido: [], tejeduria: [], acabado: [], empaque: [] }
+            });
+            activeOpId = id;
+            renderOPSelector();
+            renderAll();
+            closeModal('modalNewOP');
+            showToast(`OP ${id} creada correctamente`);
+        }
+
+        // Cálculo de progreso de la etapa actual
+        function getStageProgress(op, stageId) {
+            const meta = Number(op.metas[stageId] || 1);
+            let actual = 0;
+            if (stageId === 'hilatura') {
+                actual = op.records.hilatura.length;
+            } else if (stageId === 'urdido') {
+                actual = op.records.urdido.length; // Cantidad de carretes producidos
+            } else {
+                actual = op.records[stageId].reduce((sum, r) => sum + Number(r.meters || 0), 0);
+            }
+            const pct = Math.round((actual / meta) * 100);
+            return { actual, meta, pct, excess: actual > meta ? actual - meta : 0 };
+        }
+
+        function getBarColorClass(pct) {
+            if (pct >= 100) return 'bg-rose-500';
+            if (pct >= 95) return 'bg-amber-500';
+            return 'bg-brand-600';
+        }
+
+        function renderAll() {
+            const op = getActiveOP();
+            document.getElementById('opArticle').innerText = op.article;
+            document.getElementById('opTarget').innerText = `${op.targetMeters.toLocaleString()} m`;
+            document.getElementById('auditCountBadge').innerText = db.auditLog.length;
+
+            renderStageTabs();
+            renderAlertAndKPIs();
+            renderActiveSetupCard();
+            renderStageForm();
+            renderStageTable();
+        }
+
+        function renderStageTabs() {
+            const op = getActiveOP();
+            document.getElementById('stageTabsContainer').innerHTML = STAGES.map(st => {
+                const prog = getStageProgress(op, st.id);
+                const isActive = st.id === activeStageId;
+                return `
+                    <button onclick="setStage('${st.id}')" class="flex-1 min-w-[115px] px-3 py-2 rounded-xl text-left transition border ${isActive ? 'bg-navy-900 text-white border-navy-900 shadow' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                        <div class="flex items-center justify-between text-[11px] font-bold">
+                            <span>${st.num}. ${st.short}</span>
+                            <span class="${prog.pct >= 100 ? 'text-rose-400' : prog.pct >= 95 ? 'text-amber-400' : isActive ? 'text-brand-300' : 'text-brand-600'}">${prog.pct}%</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-black/15 rounded-full mt-1.5 overflow-hidden">
+                            <div class="h-full ${getBarColorClass(prog.pct)}" style="width: ${Math.min(100, prog.pct)}%"></div>
+                        </div>
+                    </button>`;
+            }).join('');
+        }
+
+        function renderAlertAndKPIs() {
+            const op = getActiveOP();
+            const st = STAGES.find(s => s.id === activeStageId);
+            const prog = getStageProgress(op, activeStageId);
+
+            // Banner de Alerta 95% / 100%
+            const banner = document.getElementById('stageAlertBanner');
+            if (prog.pct >= 100) {
+                banner.className = 'rounded-xl p-3.5 border text-xs font-semibold flex items-center gap-3 fade-in bg-rose-50 border-rose-200 text-rose-800';
+                banner.innerHTML = `<i class="fa-solid fa-circle-exclamation text-rose-600 text-base"></i><div>Meta completada (100%). ${prog.excess > 0 ? `Actualmente tienes un excedente de <strong>+${prog.excess.toLocaleString()} ${st.unitLabel}</strong>.` : 'Cualquier nuevo registro solicitará confirmación de excedente.'}</div>`;
+            } else if (prog.pct >= 95) {
+                banner.className = 'rounded-xl p-3.5 border text-xs font-semibold flex items-center gap-3 fade-in bg-amber-50 border-amber-300 text-amber-900';
+                banner.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-600 text-base"></i><div>Atención: Has alcanzado el <strong>${prog.pct}%</strong> de la meta requerida (${prog.actual.toLocaleString()} de ${prog.meta.toLocaleString()} ${st.unitLabel}). Falta poco para completar.</div>`;
+            } else {
+                banner.className = 'hidden';
+            }
+
+            // KPI 1: Avance de la OP (Siempre visible)
+            let extraMetaBadge = '';
+            if (activeStageId === 'hilatura') {
+                extraMetaBadge = `<span class="text-[11px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-full font-semibold ml-1">Hilo: ${op.metaSpecs?.hilatura?.yarnTitle || '10 Ne'}</span>`;
+            } else if (activeStageId === 'urdido') {
+                const specs = op.metaSpecs?.urdido || { yarnTitle: '10 Ne', metersPerBeam: 45000 };
+                extraMetaBadge = `<span class="text-[11px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-full font-semibold ml-1">${specs.yarnTitle} · ${Number(specs.metersPerBeam).toLocaleString()} m/carrete</span>`;
+            }
+
+            let kpiHtml = `
+                <div class="bg-white rounded-2xl p-4 card-shadow border border-slate-200">
+                    <div class="flex flex-wrap justify-between items-center gap-1 mb-1.5">
+                        <span class="text-xs font-bold text-slate-600 uppercase tracking-wide flex items-center flex-wrap gap-1"><i class="fa-solid fa-bullseye text-brand-600 mr-0.5"></i> Avance de la OP (${st.short}) ${extraMetaBadge}</span>
+                        <span class="text-sm font-extrabold ${prog.pct >= 100 ? 'text-rose-600' : prog.pct >= 95 ? 'text-amber-600' : 'text-brand-700'}">
+                            ${prog.pct}% ${prog.excess > 0 ? `<span class="text-[11px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded ml-1">+${prog.excess} exc.</span>` : ''}
+                        </span>
+                    </div>
+                    <div class="w-full h-3.5 bg-slate-200 rounded-full overflow-hidden">
+                        <div class="h-full ${getBarColorClass(prog.pct)} transition-all duration-500" style="width: ${Math.min(100, prog.pct)}%"></div>
+                    </div>
+                    <div class="flex justify-between text-[11px] text-slate-500 mt-1.5 font-medium">
+                        <span>Producido: <strong class="text-slate-800">${prog.actual.toLocaleString()} ${st.unitLabel}</strong></span>
+                        <span>Meta Encargado: <strong class="text-slate-800">${prog.meta.toLocaleString()} ${st.unitLabel}</strong></span>
+                    </div>
+                </div>`;
+
+            // KPI 2: Consumo / Avance del Montaje Actual (Para etapas N a M)
+            let setupPct = 0, setupLabel = '', setupLeft = '', setupRight = '';
+            if (activeStageId === 'urdido') {
+                const s = op.setups.urdido;
+                setupPct = s.expectedMeters ? Math.round((s.producedMeters / s.expectedMeters) * 100) : 0;
+                setupLabel = 'Avance del Montaje de Fileta';
+                setupLeft = `Pallets en fileta: ${s.loadedIds.length}`;
+                setupRight = `${s.producedMeters.toLocaleString()} / ${s.expectedMeters.toLocaleString()} m`;
+            } else if (activeStageId === 'tenido') {
+                const s = op.setups.tenido;
+                const consumed = s.initialMeters - s.remainingMeters;
+                setupPct = s.initialMeters ? Math.round((consumed / s.initialMeters) * 100) : 0;
+                setupLabel = 'Consumo de la Partida Actual';
+                setupLeft = `Consumido: ${consumed.toLocaleString()} m`;
+                setupRight = `Saldo restante: ${s.remainingMeters.toLocaleString()} m`;
+            } else if (activeStageId === 'acabado') {
+                const s = op.setups.acabado;
+                setupPct = Math.round((s.accumulatedMeters / s.targetMasterMeters) * 100);
+                setupLabel = 'Acumulación Rollo Maestro (4,000 m)';
+                setupLeft = `Rollos empalmados: ${s.loadedIds.length}`;
+                setupRight = `${s.accumulatedMeters.toLocaleString()} / ${s.targetMasterMeters.toLocaleString()} m`;
+            } else if (activeStageId === 'empaque') {
+                const s = op.setups.empaque;
+                const consumed = s.initialMeters - s.remainingMeters;
+                setupPct = s.initialMeters ? Math.round((consumed / s.initialMeters) * 100) : 0;
+                setupLabel = 'Consumo Rollo Sanforizado Actual';
+                setupLeft = `Cortado: ${consumed.toLocaleString()} m`;
+                setupRight = `Saldo: ${s.remainingMeters.toLocaleString()} m`;
+            } else {
+                const availCount = op.records[activeStageId].filter(r => r.status === 'DISPONIBLE').length;
+                const inMacCount = op.records[activeStageId].filter(r => r.status === 'EN_MAQUINA').length;
+                kpiHtml += `
+                    <div class="bg-white rounded-2xl p-4 card-shadow border border-slate-200 flex items-center justify-around">
+                        <div class="text-center"><span class="block text-2xl font-extrabold text-emerald-600">${availCount}</span><span class="text-[11px] font-semibold text-slate-500">Disponibles</span></div>
+                        <div class="h-10 w-px bg-slate-200"></div>
+                        <div class="text-center"><span class="block text-2xl font-extrabold text-amber-600">${inMacCount}</span><span class="text-[11px] font-semibold text-slate-500">En Máquina</span></div>
+                    </div>`;
+            }
+
+            if (setupLabel) {
+                kpiHtml += `
+                    <div class="bg-white rounded-2xl p-4 card-shadow border border-slate-200">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span class="text-xs font-bold text-slate-600 uppercase tracking-wide"><i class="fa-solid fa-gauge-high text-amber-500 mr-1"></i> ${setupLabel}</span>
+                            <span class="text-sm font-extrabold text-slate-800">${setupPct}%</span>
+                        </div>
+                        <div class="w-full h-3.5 bg-slate-200 rounded-full overflow-hidden">
+                            <div class="h-full bg-amber-500 transition-all duration-500" style="width: ${Math.min(100, setupPct)}%"></div>
+                        </div>
+                        <div class="flex justify-between text-[11px] text-slate-500 mt-1.5 font-medium">
+                            <span>${setupLeft}</span>
+                            <span class="font-bold text-slate-700">${setupRight}</span>
+                        </div>
+                    </div>`;
+            }
+            document.getElementById('kpiBarsContainer').innerHTML = kpiHtml;
+        }
+
+        // Tarjeta de Montaje Activo (Solo en Operador y etapas N a M)
+        function renderActiveSetupCard() {
+            const op = getActiveOP();
+            const card = document.getElementById('activeSetupCard');
+            if (activeRole !== 'operador' || !['urdido', 'tenido', 'acabado', 'empaque'].includes(activeStageId)) {
+                card.classList.add('hidden'); return;
+            }
+            card.classList.remove('hidden');
+
+            if (activeStageId === 'urdido') {
+                const s = op.setups.urdido;
+                const availPallets = op.records.hilatura.filter(p => p.status === 'DISPONIBLE');
+                card.innerHTML = `
+                    <div class="bg-amber-50 px-4 py-2.5 border-b border-amber-200 flex justify-between items-center">
+                        <span class="text-xs font-bold text-amber-900"><i class="fa-solid fa-layer-group mr-1"></i> Fileta de Urdidora (Pallets En Máquina)</span>
+                    </div>
+                    <div class="p-4 space-y-3 text-xs">
+                        <div class="flex flex-wrap gap-1.5">
+                            ${s.loadedIds.length ? s.loadedIds.map(id => `
+                                <span class="inline-flex items-center gap-1.5 bg-amber-100 border border-amber-300 text-amber-900 px-2 py-1 rounded-lg font-mono font-bold">
+                                    ${id}
+                                    <button onclick="exhaustUrdidoPallet('${id}')" title="Marcar Pallet Agotado" class="text-[10px] bg-white hover:bg-rose-100 text-rose-600 px-1.5 py-0.5 rounded border border-rose-200">Agotar</button>
+                                </span>`).join('') : '<span class="text-slate-400">No hay pallets cargados en fileta.</span>'}
+                        </div>
+                        <div class="flex gap-2">
+                            <select id="addPalletSel" class="flex-1 border rounded-lg px-2 py-1.5 bg-white text-xs">
+                                ${availPallets.length ? availPallets.map(p => `<option value="${p.id}">${p.id} (${p.weight} kg)</option>`).join('') : '<option value="">Sin pallets disponibles</option>'}
+                            </select>
+                            <button onclick="loadPalletToUrdido()" ${!availPallets.length ? 'disabled' : ''} class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg disabled:opacity-50">+ Cargar a Fileta</button>
+                        </div>
+                    </div>`;
+            } else if (activeStageId === 'tenido') {
+                const s = op.setups.tenido;
+                const availCarretes = op.records.urdido.filter(c => c.status === 'DISPONIBLE');
+                card.innerHTML = `
+                    <div class="bg-amber-50 px-4 py-2.5 border-b border-amber-200 flex flex-wrap justify-between items-center gap-2">
+                        <span class="text-xs font-bold text-amber-900"><i class="fa-solid fa-fill-drip mr-1"></i> Montaje de Teñido / Engomado (${s.loadedIds.length} carretes en máquina)</span>
+                        ${s.active ? `<button onclick="closeTenidoBatch()" class="text-[10px] bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded-lg font-bold shadow-sm">Finalizar Montaje / Agotar Carretes</button>` : ''}
+                    </div>
+                    <div class="p-4 space-y-3 text-xs">
+                        <div class="flex flex-wrap gap-1.5">
+                            ${s.loadedIds.length ? s.loadedIds.map(id => `
+                                <span class="inline-flex items-center gap-1.5 bg-amber-100 border border-amber-300 text-amber-900 px-2 py-1 rounded-lg font-mono font-bold">
+                                    ${id}
+                                </span>`).join('') : '<span class="text-slate-400">No hay carretes de urdidora cargados en la máquina.</span>'}
+                        </div>
+                        ${s.active ? `
+                            <div class="bg-slate-50 p-2.5 rounded-lg border flex justify-between">
+                                <span>Capacidad Inicial: <strong>${s.initialMeters.toLocaleString()} m</strong></span>
+                                <span>Saldo del Montaje: <strong class="text-brand-700">${s.remainingMeters.toLocaleString()} m</strong></span>
+                            </div>` : ''}
+                        <div class="flex gap-2">
+                            <select id="addUrdidoCarreteSel" class="flex-1 border rounded-lg px-2 py-1.5 bg-white text-xs">
+                                ${availCarretes.length ? availCarretes.map(c => `<option value="${c.id}">${c.id} (${c.meters.toLocaleString()} m)</option>`).join('') : '<option value="">Sin carretes disponibles</option>'}
+                            </select>
+                            <button onclick="loadCarreteToTenido()" ${!availCarretes.length ? 'disabled' : ''} class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg disabled:opacity-50">+ Cargar a Máquina</button>
+                        </div>
+                        <p class="text-[10px] text-slate-500">Carga todos los carretes de urdidora (ej. hasta 12). Recién se darán de baja <strong>todos juntos</strong> al pulsar <em>"Finalizar Montaje / Agotar Carretes"</em>.</p>
+                    </div>`;
+            } else if (activeStageId === 'acabado') {
+                const s = op.setups.acabado;
+                const availRollos = op.records.tejeduria.filter(r => r.status === 'DISPONIBLE');
+                card.innerHTML = `
+                    <div class="bg-amber-50 px-4 py-2.5 border-b border-amber-200 flex justify-between items-center">
+                        <span class="text-xs font-bold text-amber-900"><i class="fa-solid fa-layer-group mr-1"></i> Empalme Rollo Maestro (N a 1)</span>
+                    </div>
+                    <div class="p-4 space-y-3 text-xs">
+                        <div>Rollos crudos cargados: <strong class="font-mono text-amber-900">${s.loadedIds.length ? s.loadedIds.join(', ') : 'Ninguno'}</strong></div>
+                        <div class="flex gap-2">
+                            <select id="addRolloCrudoSel" class="flex-1 border rounded-lg px-2 py-1.5 bg-white text-xs">
+                                ${availRollos.length ? availRollos.map(r => `<option value="${r.id}">${r.id} (${r.meters} m)</option>`).join('') : '<option value="">Sin rollos crudos disponibles</option>'}
+                            </select>
+                            <button onclick="addRolloToSanforizado()" ${!availRollos.length ? 'disabled' : ''} class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg disabled:opacity-50">+ Empalmar</button>
+                        </div>
+                    </div>`;
+            } else if (activeStageId === 'empaque') {
+                const s = op.setups.empaque;
+                const availMasters = op.records.acabado.filter(r => r.status === 'DISPONIBLE');
+                card.innerHTML = `
+                    <div class="bg-amber-50 px-4 py-2.5 border-b border-amber-200 flex justify-between items-center">
+                        <span class="text-xs font-bold text-amber-900"><i class="fa-solid fa-box-open mr-1"></i> Rollo en Mesa de Inspección</span>
+                        ${s.active ? `<button onclick="finishInspectionRoll()" class="text-[10px] bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded-lg font-bold">Fin de Rollo (Merma)</button>` : ''}
+                    </div>
+                    <div class="p-4 space-y-3 text-xs">
+                        ${s.active ? `
+                            <div class="bg-slate-50 p-2.5 rounded-lg border flex justify-between">
+                                <span>Rollo Maestro: <strong class="font-mono text-amber-900">${s.loadedId}</strong></span>
+                                <span>Saldo: <strong class="text-brand-700">${s.remainingMeters.toLocaleString()} m</strong></span>
+                            </div>` : `
+                            <div class="flex gap-2">
+                                <select id="addMasterRollSel" class="flex-1 border rounded-lg px-2 py-1.5 bg-white text-xs">
+                                    ${availMasters.length ? availMasters.map(r => `<option value="${r.id}">${r.id} (${r.meters} m)</option>`).join('') : '<option value="">Sin rollos sanforizados</option>'}
+                                </select>
+                                <button onclick="loadRollToInspection()" ${!availMasters.length ? 'disabled' : ''} class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg disabled:opacity-50">Cargar Rollo</button>
+                            </div>`}
+                    </div>`;
+            }
+        }
+
+        // Acciones de Montaje
+        function loadPalletToUrdido() {
+            const op = getActiveOP();
+            const id = document.getElementById('addPalletSel').value;
+            const p = op.records.hilatura.find(x => x.id === id);
+            if (!p) return;
+            p.status = 'EN_MAQUINA';
+            op.setups.urdido.loadedIds.push(id);
+            renderAll();
+            showToast(`Pallet ${id} cargado en la fileta de Urdido.`);
+        }
+        function exhaustUrdidoPallet(id) {
+            const op = getActiveOP();
+            const p = op.records.hilatura.find(x => x.id === id);
+            if (p) p.status = 'AGOTADO';
+            op.setups.urdido.loadedIds = op.setups.urdido.loadedIds.filter(x => x !== id);
+            renderAll();
+            showToast(`Pallet ${id} marcado como Agotado / Baja definitiva.`);
+        }
+        function loadCarreteToTenido() {
+            const op = getActiveOP();
+            const id = document.getElementById('addUrdidoCarreteSel').value;
+            const c = op.records.urdido.find(x => x.id === id);
+            if (!c) return;
+            c.status = 'EN_MAQUINA';
+            op.setups.tenido.active = true;
+            op.setups.tenido.loadedIds.push(id);
+            op.setups.tenido.initialMeters += c.meters;
+            op.setups.tenido.remainingMeters += c.meters;
+            renderAll();
+            showToast(`Carrete ${id} cargado al montaje de Teñido (+${c.meters.toLocaleString()} m).`);
+        }
+        function closeTenidoBatch() {
+            const op = getActiveOP();
+            const count = op.setups.tenido.loadedIds.length;
+            op.setups.tenido.loadedIds.forEach(id => {
+                const c = op.records.urdido.find(x => x.id === id);
+                if (c) c.status = 'AGOTADO';
+            });
+            op.setups.tenido = { active: false, loadedIds: [], initialMeters: 0, remainingMeters: 0 };
+            renderAll();
+            showToast(`Montaje finalizado. ${count} carretes de urdidora dados de baja en conjunto.`);
+        }
+        function addRolloToSanforizado() {
+            const op = getActiveOP();
+            const id = document.getElementById('addRolloCrudoSel').value;
+            const r = op.records.tejeduria.find(x => x.id === id);
+            if (!r) return;
+            r.status = 'EN_MAQUINA';
+            op.setups.acabado.loadedIds.push(id);
+            op.setups.acabado.accumulatedMeters += r.meters;
+            renderAll();
+            showToast(`Rollo ${id} empalmado (+${r.meters} m).`);
+        }
+        function loadRollToInspection() {
+            const op = getActiveOP();
+            const id = document.getElementById('addMasterRollSel').value;
+            const r = op.records.acabado.find(x => x.id === id);
+            if (!r) return;
+            r.status = 'EN_MAQUINA';
+            op.setups.empaque = { active: true, loadedId: id, initialMeters: r.meters, remainingMeters: r.meters };
+            renderAll();
+            showToast(`Rollo ${id} cargado en Inspección (${r.meters} m).`);
+        }
+        function finishInspectionRoll() {
+            const op = getActiveOP();
+            const id = op.setups.empaque.loadedId;
+            const r = op.records.acabado.find(x => x.id === id);
+            if (r) r.status = 'AGOTADO';
+            op.setups.empaque = { active: false, loadedId: null, initialMeters: 0, remainingMeters: 0 };
+            renderAll();
+            showToast(`Rollo ${id} cerrado (Fin de rollo / merma declarada).`);
+        }
+
+        // Formularios dinámicos (Encargado vs Operador)
+        function renderStageForm() {
+            const op = getActiveOP();
+            const st = STAGES.find(s => s.id === activeStageId);
+            document.getElementById('formStageTag').innerText = `Etapa ${st.num} de 6`;
+            document.getElementById('formStageTitle').innerText = st.name;
+            document.getElementById('formRolePill').innerText = activeRole === 'encargado' ? 'Vista Encargado' : 'Vista Operador';
+
+            const container = document.getElementById('stageFormContainer');
+
+            if (activeRole === 'encargado') {
+                let extraFields = '';
+                if (activeStageId === 'hilatura') {
+                    const yTitle = op.metaSpecs?.hilatura?.yarnTitle || '10 Ne';
+                    extraFields = `
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Título del Hilo Requerido</label>
+                            <input type="text" id="metaYarnTitle" required value="${yTitle}" placeholder="Ej. 10 Ne, 12 Ne, 16 Ne" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold">
+                        </div>`;
+                } else if (activeStageId === 'urdido') {
+                    const specs = op.metaSpecs?.urdido || { yarnTitle: '10 Ne', metersPerBeam: 45000 };
+                    extraFields = `
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Metraje por Carrete (m)</label>
+                                <input type="number" id="metaMetersPerBeam" required min="100" value="${specs.metersPerBeam}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Título del Hilo</label>
+                                <input type="text" id="metaYarnTitle" required value="${specs.yarnTitle}" placeholder="Ej. 10 Ne" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold">
+                            </div>
+                        </div>`;
+                }
+
+                container.innerHTML = `
+                    <form onsubmit="handleSaveMeta(event)" class="space-y-3">
+                        <p class="text-xs text-slate-500">Define la meta oficial que debe cumplir planta para la OP <strong>${op.id}</strong>:</p>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Cantidad Meta (${st.unitLabel})</label>
+                            <input type="number" id="metaInput" required min="1" value="${op.metas[activeStageId]}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold">
+                        </div>
+                        ${extraFields}
+                        <button type="submit" class="w-full bg-navy-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl text-xs transition shadow">
+                            <i class="fa-solid fa-floppy-disk mr-1"></i> Actualizar Meta de la Etapa
+                        </button>
+                    </form>`;
+                return;
+            }
+
+            const nextNum = op.records[activeStageId].length + 1;
+            let fields = '';
+            let btnText = 'Registrar Producción';
+
+            if (activeStageId === 'hilatura') {
+                fields = `
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-xs font-semibold mb-1">ID Pallet</label><input id="recId" required value="P-0${nextNum+5}" class="w-full border rounded-lg px-3 py-2 text-xs font-mono font-bold"></div>
+                        <div><label class="block text-xs font-semibold mb-1">Máquina</label><input id="recExtra1" required value="Open End #2" class="w-full border rounded-lg px-3 py-2 text-xs"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-xs font-semibold mb-1">Lote</label><input id="recExtra2" required value="L-104" class="w-full border rounded-lg px-3 py-2 text-xs"></div>
+                        <div><label class="block text-xs font-semibold mb-1">Peso (kg)</label><input id="recQty" type="number" required value="460" class="w-full border rounded-lg px-3 py-2 text-xs"></div>
+                    </div>`;
+            } else if (activeStageId === 'urdido') {
+                const beamMeters = op.metaSpecs?.urdido?.metersPerBeam || 45000;
+                fields = `
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-xs font-semibold mb-1">N° Carrete Urdido</label><input id="recId" required value="CUR-10${nextNum}" class="w-full border rounded-lg px-3 py-2 text-xs font-mono font-bold"></div>
+                        <div><label class="block text-xs font-semibold mb-1">Metros</label><input id="recQty" type="number" required value="${beamMeters}" class="w-full border rounded-lg px-3 py-2 text-xs"></div>
+                    </div>
+                    <p class="text-[11px] text-amber-800 bg-amber-50 p-2 rounded-lg border border-amber-200"><i class="fa-solid fa-link mr-1"></i> Heredará todos los pallets actualmente cargados en la fileta.</p>`;
+            } else if (activeStageId === 'tenido') {
+                fields = `
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-xs font-semibold mb-1">N° Carrete Teñido</label><input id="recId" required value="CTE-20${nextNum+1}" class="w-full border rounded-lg px-3 py-2 text-xs font-mono font-bold"></div>
+                        <div><label class="block text-xs font-semibold mb-1">Metros (2,500-4,000)</label><input id="recQty" type="number" required value="3500" class="w-full border rounded-lg px-3 py-2 text-xs"></div>
+                    </div>
+                    <p class="text-[11px] text-amber-800 bg-amber-50 p-2 rounded-lg border border-amber-200"><i class="fa-solid fa-link mr-1"></i> Heredará todos los carretes de urdidora cargados en el montaje y descontará del saldo total.</p>`;
+            } else if (activeStageId === 'tejeduria') {
+                const availCarretes = op.records.tenido.filter(c => c.status === 'DISPONIBLE' || c.status === 'EN_MAQUINA');
+                fields = `
+                    <div><label class="block text-xs font-semibold mb-1">Carrete Teñido en Telar</label>
+                        <select id="recParent" class="w-full border rounded-lg px-3 py-2 text-xs bg-white">${availCarretes.map(c => `<option value="${c.id}">${c.id} (${c.meters} m)</option>`).join('')}</select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-xs font-semibold mb-1">N° Rollo Crudo</label><input id="recId" required value="RCR-40${nextNum+3}" class="w-full border rounded-lg px-3 py-2 text-xs font-mono font-bold"></div>
+                        <div><label class="block text-xs font-semibold mb-1">Telar / Metros</label><input id="recQty" type="number" required value="1000" class="w-full border rounded-lg px-3 py-2 text-xs"></div>
+                    </div>`;
+            } else if (activeStageId === 'acabado') {
+                btnText = 'Generar Rollo Sanforizado (Baja de Rollos Crudos)';
+                fields = `
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-xs font-semibold mb-1">N° Rollo Sanforizado</label><input id="recId" required value="RSA-50${nextNum+1}" class="w-full border rounded-lg px-3 py-2 text-xs font-mono font-bold"></div>
+                        <div><label class="block text-xs font-semibold mb-1">Metros Finales</label><input id="recQty" type="number" required value="${op.setups.acabado.accumulatedMeters || 4000}" class="w-full border rounded-lg px-3 py-2 text-xs"></div>
+                    </div>`;
+            } else if (activeStageId === 'empaque') {
+                btnText = 'Ingresar Rollo Comercial (Resta Saldo)';
+                fields = `
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-xs font-semibold mb-1">N° Rollo PT</label><input id="recId" required value="RPT-60${nextNum+3}" class="w-full border rounded-lg px-3 py-2 text-xs font-mono font-bold"></div>
+                        <div><label class="block text-xs font-semibold mb-1">Metros (0-120)</label><input id="recQty" type="number" min="1" max="120" required value="100" class="w-full border rounded-lg px-3 py-2 text-xs"></div>
+                    </div>
+                    <div><label class="block text-xs font-semibold mb-1">Calidad</label><select id="recExtra1" class="w-full border rounded-lg px-3 py-2 text-xs bg-white"><option>1ra Calidad</option><option>2da Calidad</option></select></div>`;
+            }
+
+            container.innerHTML = `
+                <form onsubmit="handleAddRecordAttempt(event)" class="space-y-3">
+                    ${fields}
+                    <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 rounded-xl text-xs transition shadow">
+                        <i class="fa-solid fa-plus-circle mr-1"></i> ${btnText}
+                    </button>
+                </form>`;
+        }
+
+        function handleSaveMeta(e) {
+            e.preventDefault();
+            const op = getActiveOP();
+            const metaVal = Number(document.getElementById('metaInput').value);
+            op.metas[activeStageId] = metaVal;
+            if (!op.metaSpecs) op.metaSpecs = {};
+            if (activeStageId === 'hilatura') {
+                op.metaSpecs.hilatura = { yarnTitle: document.getElementById('metaYarnTitle').value.trim() };
+            } else if (activeStageId === 'urdido') {
+                const metersPerBeam = Number(document.getElementById('metaMetersPerBeam').value);
+                const yarnTitle = document.getElementById('metaYarnTitle').value.trim();
+                op.metaSpecs.urdido = { metersPerBeam, yarnTitle };
+                op.setups.urdido.expectedMeters = metaVal * metersPerBeam;
+            }
+            renderAll();
+            showToast('Meta actualizada correctamente.');
+        }
+
+        // Validación de Excedente (100%+) antes de guardar
+        function handleAddRecordAttempt(e) {
+            e.preventDefault();
+            const op = getActiveOP();
+            const prog = getStageProgress(op, activeStageId);
+
+            // Validar montajes obligatorios
+            if (activeStageId === 'urdido' && op.setups.urdido.loadedIds.length === 0) {
+                showToast('Debes cargar al menos 1 pallet en la fileta de Urdido.', 'error'); return;
+            }
+            if (activeStageId === 'tenido' && !op.setups.tenido.active) {
+                showToast('Debes abrir una Partida de Teñido primero.', 'error'); return;
+            }
+            if (activeStageId === 'acabado' && op.setups.acabado.loadedIds.length === 0) {
+                showToast('Debes empalmar rollos crudos antes de generar el rollo sanforizado.', 'error'); return;
+            }
+            if (activeStageId === 'empaque' && !op.setups.empaque.active) {
+                showToast('Debes cargar un rollo sanforizado en Inspección.', 'error'); return;
+            }
+
+            const payload = {
+                id: document.getElementById('recId').value.trim(),
+                qty: Number(document.getElementById('recQty').value),
+                extra1: document.getElementById('recExtra1')?.value || '',
+                extra2: document.getElementById('recExtra2')?.value || '',
+                parentSel: document.getElementById('recParent')?.value || ''
+            };
+
+            if (prog.pct >= 100) {
+                pendingRecordAction = payload;
+                document.getElementById('overprodMsg').innerText = `La cantidad requerida ya fue alcanzada (${prog.pct}%). ¿Confirmas que deseas registrar un excedente?`;
+                openModal('modalOverproduction');
+            } else {
+                executeAddRecord(payload);
+            }
+        }
+
+        function cancelOverproduction() { pendingRecordAction = null; closeModal('modalOverproduction'); }
+        function confirmOverproduction() {
+            if (pendingRecordAction) executeAddRecord(pendingRecordAction);
+            pendingRecordAction = null;
+            closeModal('modalOverproduction');
+        }
+
+        function executeAddRecord(p) {
+            const op = getActiveOP();
+            const newRec = { id: p.id, article: op.article, status: 'DISPONIBLE', date: nowTime() };
+
+            if (activeStageId === 'hilatura') {
+                newRec.machine = p.extra1; newRec.lot = p.extra2; newRec.weight = p.qty;
+            } else if (activeStageId === 'urdido') {
+                newRec.parentIds = [...op.setups.urdido.loadedIds];
+                newRec.meters = p.qty;
+                op.setups.urdido.producedMeters += p.qty;
+            } else if (activeStageId === 'tenido') {
+                newRec.parentIds = [...op.setups.tenido.loadedIds];
+                newRec.meters = p.qty;
+                op.setups.tenido.remainingMeters = Math.max(0, op.setups.tenido.remainingMeters - p.qty);
+            } else if (activeStageId === 'tejeduria') {
+                newRec.parentIds = [p.parentSel];
+                newRec.meters = p.qty;
+                newRec.loom = 'Telar #04';
+                const c = op.records.tenido.find(x => x.id === p.parentSel);
+                if (c) c.status = 'EN_MAQUINA';
+            } else if (activeStageId === 'acabado') {
+                newRec.parentIds = [...op.setups.acabado.loadedIds];
+                newRec.meters = p.qty;
+                // Dar de baja rollos crudos
+                op.setups.acabado.loadedIds.forEach(rid => {
+                    const rr = op.records.tejeduria.find(x => x.id === rid);
+                    if (rr) rr.status = 'AGOTADO';
+                });
+                op.setups.acabado = { loadedIds: [], accumulatedMeters: 0, targetMasterMeters: 4000 };
+            } else if (activeStageId === 'empaque') {
+                newRec.parentIds = [op.setups.empaque.loadedId];
+                newRec.meters = p.qty;
+                newRec.quality = p.extra1;
+                op.setups.empaque.remainingMeters = Math.max(0, op.setups.empaque.remainingMeters - p.qty);
+                if (op.setups.empaque.remainingMeters === 0) finishInspectionRoll();
+            }
+
+            op.records[activeStageId].unshift(newRec);
+            renderAll();
+
+            const prog = getStageProgress(op, activeStageId);
+            if (prog.pct >= 100) showToast(`Registro guardado. Meta completada (${prog.pct}%).`, 'warning');
+            else if (prog.pct >= 95) showToast(`Atención: Has alcanzado el ${prog.pct}% de la meta requerida.`, 'warning');
+            else showToast(`Registro ${p.id} guardado correctamente.`);
+        }
+
+        // Anulación con Candado y Reversión Automática
+        function requestDeleteRecord(id) {
+            const op = getActiveOP();
+            const rec = op.records[activeStageId].find(r => r.id === id);
+            if (!rec) return;
+
+            if (rec.status !== 'DISPONIBLE') {
+                showToast(`Bloqueado: No puedes borrar ${id} porque está "${rec.status.replace('_', ' ')}". Libéralo en la etapa siguiente.`, 'error');
+                return;
+            }
+
+            recordToDelete = rec;
+            document.getElementById('delRecordIdLabel').innerText = rec.id;
+            const note = document.getElementById('delRefundNote');
+            if (activeStageId === 'tenido' || activeStageId === 'empaque' || activeStageId === 'urdido') {
+                note.classList.remove('hidden');
+                note.innerHTML = `<i class="fa-solid fa-rotate-left mr-1"></i> Al anular, se devolverán automáticamente <strong>${rec.meters.toLocaleString()} m</strong> al saldo del montaje activo.`;
+            } else {
+                note.classList.add('hidden');
+            }
+            openModal('modalDeleteRecord');
+        }
+
+        function confirmDeleteRecord(e) {
+            e.preventDefault();
+            if (!recordToDelete) return;
+            const op = getActiveOP();
+            const reason = document.getElementById('delReasonSelect').value + (document.getElementById('delReasonText').value ? ' - ' + document.getElementById('delReasonText').value : '');
+
+            // Reversión automática de saldos
+            if (activeStageId === 'tenido') op.setups.tenido.remainingMeters += recordToDelete.meters;
+            if (activeStageId === 'empaque') op.setups.empaque.remainingMeters += recordToDelete.meters;
+            if (activeStageId === 'urdido') op.setups.urdido.producedMeters = Math.max(0, op.setups.urdido.producedMeters - recordToDelete.meters);
+
+            // Mover a Bitácora
+            db.auditLog.unshift({
+                date: nowTime(),
+                opId: op.id,
+                stage: STAGES.find(s => s.id === activeStageId).name,
+                id: recordToDelete.id,
+                detail: recordToDelete.weight ? `${recordToDelete.weight} kg` : `${recordToDelete.meters} m`,
+                reason
+            });
+
+            op.records[activeStageId] = op.records[activeStageId].filter(r => r.id !== recordToDelete.id);
+            recordToDelete = null;
+            document.getElementById('delReasonText').value = '';
+            closeModal('modalDeleteRecord');
+            renderAll();
+            showToast('Registro anulado y registrado en Bitácora de Auditoría.');
+        }
+
+        function renderStatusBadge(status) {
+            if (status === 'DISPONIBLE') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Disponible</span>`;
+            if (status === 'EN_MAQUINA') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">En Máquina</span>`;
+            return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-600">Agotado</span>`;
+        }
+
+        function renderStageTable() {
+            const op = getActiveOP();
+            const records = op.records[activeStageId];
+            document.getElementById('stageTableHeader').innerHTML = `
+                <th class="px-4 py-3">ID</th>
+                <th class="px-4 py-3">Origen / Detalle</th>
+                <th class="px-4 py-3">Cantidad</th>
+                <th class="px-4 py-3">Estado</th>
+                <th class="px-4 py-3 text-right">Acción</th>`;
+
+            if (!records.length) {
+                document.getElementById('stageTableBody').innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">Sin registros en esta etapa todavía.</td></tr>`;
+                return;
+            }
+
+            document.getElementById('stageTableBody').innerHTML = records.map(r => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="px-4 py-3 font-mono font-bold text-slate-900">${r.id}<br><span class="text-[10px] font-normal text-slate-400">${r.date}</span></td>
+                    <td class="px-4 py-3 text-[11px] text-slate-600">${r.parentIds ? `<span class="font-mono text-amber-700 font-semibold">${r.parentIds.join(', ')}</span>` : `${r.machine || ''} ${r.lot || ''}`}</td>
+                    <td class="px-4 py-3 font-bold text-slate-800">${r.weight ? r.weight + ' kg' : r.meters.toLocaleString() + ' m'}</td>
+                    <td class="px-4 py-3">${renderStatusBadge(r.status)}</td>
+                    <td class="px-4 py-3 text-right">
+                        <button onclick="requestDeleteRecord('${r.id}')" title="Anular / Borrar registro" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                </tr>`).join('');
+        }
+
+        function renderTraceability() {
+            const op = getActiveOP();
+            const container = document.getElementById('traceabilityContainer');
+            const ptRolls = op.records.empaque;
+            if (!ptRolls.length) {
+                container.innerHTML = `<div class="bg-white p-8 rounded-2xl text-center text-slate-400 text-sm">No hay rollos de Producto Terminado para trazar.</div>`;
+                return;
+            }
+            container.innerHTML = ptRolls.map(pt => {
+                const sanfId = pt.parentIds?.[0];
+                const sanf = op.records.acabado.find(r => r.id === sanfId);
+                return `
+                    <div class="bg-white rounded-2xl p-4 card-shadow border border-slate-200 flex flex-wrap items-center gap-2 text-xs">
+                        <div class="bg-brand-50 border border-brand-300 px-3 py-2 rounded-xl"><span class="block text-[9px] font-bold uppercase text-brand-600">Rollo PT</span><strong class="font-mono">${pt.id}</strong> (${pt.meters} m)</div>
+                        <i class="fa-solid fa-arrow-left text-slate-400"></i>
+                        <div class="bg-slate-50 border border-slate-300 px-3 py-2 rounded-xl"><span class="block text-[9px] font-bold uppercase text-slate-500">Sanforizado</span><strong class="font-mono">${sanfId || '-'}</strong></div>
+                        <i class="fa-solid fa-arrow-left text-slate-400"></i>
+                        <div class="bg-amber-50 border border-amber-200 px-3 py-2 rounded-xl"><span class="block text-[9px] font-bold uppercase text-amber-700">Rollos Crudos Origen</span><strong class="font-mono">${sanf ? sanf.parentIds.join(', ') : '-'}</strong></div>
+                    </div>`;
+            }).join('');
+        }
+
+        function renderAuditTable() {
+            const tbody = document.getElementById('auditTableBody');
+            if (!db.auditLog.length) {
+                tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-8 text-center text-slate-400">No hay registros anulados en la bitácora.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = db.auditLog.map(log => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-5 py-3 text-slate-500">${log.date}</td>
+                    <td class="px-5 py-3 font-bold">${log.opId}</td>
+                    <td class="px-5 py-3">${log.stage}</td>
+                    <td class="px-5 py-3 font-mono font-bold text-rose-700">${log.id}</td>
+                    <td class="px-5 py-3">${log.detail}</td>
+                    <td class="px-5 py-3 text-slate-700">${log.reason}</td>
+                </tr>`).join('');
+        }
+    </script>
+</body>
+</html>
